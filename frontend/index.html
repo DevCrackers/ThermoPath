@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ThermoPath Compiler</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1>ThermoPath</h1>
+    <p>Heat-aware pedestrian route compiler</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Source</h2>
+        <button id="load-example">Load example</button>
+        <button id="compile" class="primary">Compile &amp; Run</button>
+      </div>
+      <textarea id="source" spellcheck="false"></textarea>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Output</h2>
+        <span id="status"></span>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <pre id="errors" class="hidden"></pre>
+      <pre id="output">Press "Compile &amp; Run" to see the result.</pre>
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

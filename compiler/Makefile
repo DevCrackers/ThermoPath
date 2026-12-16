@@ -1,0 +1,37 @@
+CC      = gcc
+CFLAGS  = -std=c11 -Wall -Wextra -pedantic -g -Iinclude
+
+COMMON  = src/token.c src/lexer.c src/ast.c src/parser.c \
+          src/semantic.c src/tac.c src/engine.c
+
+BUILD   = build
+EXAMPLES = ../examples
+
+.PHONY: all test clean
+
+all: $(BUILD)/thermopath
+
+$(BUILD):
+	mkdir -p $(BUILD)
+
+$(BUILD)/thermopath: $(COMMON) src/main.c include/*.h | $(BUILD)
+	$(CC) $(CFLAGS) $(COMMON) src/main.c -o $@
+
+$(BUILD)/lexer_test: src/token.c src/lexer.c tests/lexer/test_lexer.c include/*.h | $(BUILD)
+	$(CC) $(CFLAGS) src/token.c src/lexer.c tests/lexer/test_lexer.c -o $@
+
+$(BUILD)/parser_test: $(COMMON) tests/parser/test_parser.c include/*.h | $(BUILD)
+	$(CC) $(CFLAGS) $(COMMON) tests/parser/test_parser.c -o $@
+
+test: $(BUILD)/thermopath $(BUILD)/lexer_test $(BUILD)/parser_test
+	@echo "--- lexer test"
+	@$(BUILD)/lexer_test $(EXAMPLES)/basic.thp > /dev/null && echo PASS
+	@echo "--- parser test"
+	@$(BUILD)/parser_test 2> /dev/null | tail -1
+	@echo "--- basic.thp must compile"
+	@$(BUILD)/thermopath $(EXAMPLES)/basic.thp > /dev/null && echo PASS
+	@echo "--- errors.thp must be rejected"
+	@! $(BUILD)/thermopath $(EXAMPLES)/errors.thp > /dev/null 2>&1 && echo PASS
+
+clean:
+	rm -rf $(BUILD)

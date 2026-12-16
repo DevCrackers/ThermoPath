@@ -1,0 +1,34 @@
+
+// This program has semantic errors on purpose.
+
+THERMOPATH "BrokenPlan";
+
+CITY "GreenCity";
+
+ZONE "Campus" {
+    HEAT 38;
+    SHADE 120;          // error: shade must be 0..100
+    WATER YES;
+}
+
+ZONE "Campus" {         // error: duplicate zone
+    HEAT 30;
+    SHADE 50;
+    WATER NO;
+}
+
+ZONE "Lake" {           // warning: never used
+    HEAT 25;
+    SHADE 60;
+    WATER YES;
+}
+
+ROUTE "RouteA" VIA ("Campus", "Library");   // error: undeclared zone
+
+POLICY "SafeWalking" {
+    MAX_HEAT 40;
+    MIN_SHADE 50;
+    REQUIRE_WATER YES;
+}
+
+EVALUATE ALL_ROUTES USING "FastWalking";    // error: undeclared policy
