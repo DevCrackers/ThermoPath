@@ -23,7 +23,15 @@ int main(void)
         "    WATER YES;\n"
         "}\n"
 
-        "ROUTE \"RouteA\" VIA (\"Campus\", \"Park\");\n";
+        "ROUTE \"RouteA\" VIA (\"Campus\", \"Park\");\n"
+
+        "POLICY \"SafeWalking\" {\n"
+        "    MAX_HEAT 40;\n"
+        "    MIN_SHADE 50;\n"
+        "    REQUIRE_WATER YES;\n"
+        "}\n"
+
+        "EVALUATE ALL_ROUTES USING \"SafeWalking\";\n";
 
     Parser parser;
     parser_init(&parser, source);
@@ -60,7 +68,42 @@ int main(void)
         }
     }
 
+    if (strcmp(program->policy.name, "SafeWalking") != 0 ||
+        program->policy.max_heat != 40 ||
+        program->policy.min_shade != 50 ||
+        program->policy.require_water != 1 ||
+        strcmp(program->evaluation_policy, "SafeWalking") != 0) {
+
+        printf("Policy / evaluate test FAILED.\n");
+        passed = 0;
+    }
+
     ast_free_program(program);
+
+    /* Programs that must be rejected */
+    const char *bad[] = {
+        /* missing POLICY and EVALUATE */
+        "THERMOPATH \"P\"; CITY \"C\";",
+        /* extra tokens after EVALUATE */
+        "THERMOPATH \"P\"; CITY \"C\";"
+        "POLICY \"S\" { MAX_HEAT 1; MIN_SHADE 1; REQUIRE_WATER NO; }"
+        "EVALUATE ALL_ROUTES USING \"S\"; ZONE",
+        /* route with only one zone */
+        "THERMOPATH \"P\"; CITY \"C\"; ROUTE \"R\" VIA (\"A\");"
+    };
+
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        Parser bad_parser;
+        parser_init(&bad_parser, bad[i]);
+
+        ProgramNode *result = parser_parse(&bad_parser);
+
+        if (result != NULL) {
+            printf("Rejection test %zu FAILED.\n", i + 1);
+            ast_free_program(result);
+            passed = 0;
+        }
+    }
 
     if (passed) {
         printf("\nAll parser tests PASSED!\n");
