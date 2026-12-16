@@ -90,13 +90,8 @@ ZONE "Park" {
     WATER YES;
 }
 
-ROUTE "RouteA" {
-    Campus -> Park;
-}
-
-ROUTE "RouteB" {
-    Campus -> Market;
-}
+ROUTE "RouteA" VIA ("Campus", "Park");
+ROUTE "RouteB" VIA ("Campus", "Market");
 
 POLICY "SafeWalking" {
     MAX_HEAT 40;
@@ -109,10 +104,11 @@ EVALUATE ALL_ROUTES USING "SafeWalking";
 
 > The environmental values are fictional sample data for demonstrating the compiler.
 
-Expected result: `RouteA` passes every rule and is recommended. `RouteB` breaks all three rules in
-the `Market` zone (heat 42 > 40, shade 15 < 50, no water).
+Expected result: `RouteA` passes every rule and is recommended (score 81.25). `RouteB` breaks all
+three rules in the `Market` zone (heat 42 > 40, shade 15 < 50, no water).
 
-More programs, including ones that trigger errors on purpose, are in [`examples/`](examples/).
+[`examples/basic.thp`](examples/basic.thp) is this program, and
+[`examples/errors.thp`](examples/errors.thp) contains semantic errors on purpose.
 
 ## 5. Language Reference
 
@@ -120,61 +116,58 @@ More programs, including ones that trigger errors on purpose, are in [`examples/
 
 | Element     | Form                                                                    |
 | ----------- | ----------------------------------------------------------------------- |
-| Keywords    | `THERMOPATH CITY ZONE ROUTE POLICY EVALUATE USING ALL_ROUTES`           |
+| Keywords    | `THERMOPATH CITY ZONE ROUTE VIA POLICY EVALUATE USING ALL_ROUTES`       |
 |             | `HEAT SHADE WATER MAX_HEAT MIN_SHADE REQUIRE_WATER YES NO`              |
-| Identifiers | `[A-Za-z_][A-Za-z0-9_]*` (used to refer to zones inside a route)        |
-| Strings     | `"..."` on a single line (names of declarations)                         |
-| Numbers     | Integer or decimal, optionally negative: `38`, `27.5`, `-4`              |
-| Operators   | `->`  `;`  `,`  `{`  `}`                                                 |
-| Comments    | `// to end of line` and `/* block */`                                    |
+| Strings     | `"..."` on a single line, at most 255 characters (all names)             |
+| Numbers     | Integer or decimal: `38`, `27.5`                                         |
+| Punctuation | `;`  `,`  `{`  `}`  `(`  `)`                                             |
+| Comments    | `// to end of line`                                                      |
 
 Keywords are case-sensitive and written in upper case.
 
 ### 5.2 Grammar (EBNF)
 
 ```ebnf
-program      = header , [ city ] , { declaration } , { evaluate } ;
+program      = header , city , { zone } , { route } , policy , evaluate , EOF ;
 header       = "THERMOPATH" , STRING , ";" ;
 city         = "CITY" , STRING , ";" ;
-declaration  = zone | route | policy ;
 
-zone         = "ZONE" , STRING , "{" , { zone_prop } , "}" ;
-zone_prop    = "HEAT"  , NUMBER , ";"
-             | "SHADE" , NUMBER , ";"
-             | "WATER" , bool   , ";" ;
+zone         = "ZONE" , STRING , "{" ,
+                 "HEAT" , NUMBER , ";" ,
+                 "SHADE" , NUMBER , ";" ,
+                 "WATER" , bool , ";" ,
+               "}" ;
 
-route        = "ROUTE" , STRING , "{" , path , ";" , "}" ;
-path         = zone_ref , "->" , zone_ref , { "->" , zone_ref } ;
-zone_ref     = IDENTIFIER | STRING ;
+route        = "ROUTE" , STRING , "VIA" , "(" , STRING , "," , STRING ,
+               { "," , STRING } , ")" , ";" ;
 
-policy       = "POLICY" , STRING , "{" , { policy_rule } , "}" ;
-policy_rule  = "MAX_HEAT"      , NUMBER , ";"
-             | "MIN_SHADE"     , NUMBER , ";"
-             | "REQUIRE_WATER" , bool   , ";" ;
+policy       = "POLICY" , STRING , "{" ,
+                 "MAX_HEAT" , NUMBER , ";" ,
+                 "MIN_SHADE" , NUMBER , ";" ,
+                 "REQUIRE_WATER" , bool , ";" ,
+               "}" ;
 
-evaluate     = "EVALUATE" , targets , "USING" , STRING , ";" ;
-targets      = "ALL_ROUTES" | STRING , { "," , STRING } ;
+evaluate     = "EVALUATE" , "ALL_ROUTES" , "USING" , STRING , ";" ;
 bool         = "YES" | "NO" ;
 ```
 
+Zones come first, then routes, then exactly one policy and one `EVALUATE` statement. Properties
+inside a zone or policy must appear in the order shown.
+
 ### 5.3 Semantic rules
 
-| Rule                                                               | Severity |
-| ------------------------------------------------------------------ | -------- |
-| A zone, route or policy name may be declared only once (per kind)  | Error    |
-| A zone must define `HEAT`, `SHADE` and `WATER` exactly once        | Error    |
-| `SHADE` and `MIN_SHADE` must be between 0 and 100                  | Error    |
-| `HEAT` and `MAX_HEAT` must be between -50 and 60 (°C)              | Error    |
-| A route may only reference declared zones                          | Error    |
-| A policy rule may appear at most once in a policy                  | Error    |
-| `EVALUATE` must name a declared policy and declared routes         | Error    |
-| `EVALUATE ALL_ROUTES` needs at least one declared route            | Error    |
-| A route visits the same zone twice in a row                        | Warning  |
-| A zone is declared but never used by a route                       | Warning  |
-| A policy has no rules                                              | Warning  |
-| The program contains no `EVALUATE` statement                       | Warning  |
+| Rule                                                        | Severity |
+| ----------------------------------------------------------- | -------- |
+| At least one zone must be declared                          | Error    |
+| Zone names and route names must be unique                   | Error    |
+| `HEAT` and `MAX_HEAT` must not be negative                  | Error    |
+| `SHADE` and `MIN_SHADE` must be between 0 and 100           | Error    |
+| A route may only use declared zones                         | Error    |
+| `EVALUATE ALL_ROUTES` needs at least one route              | Error    |
+| `EVALUATE` must name the declared policy                    | Error    |
+| A zone is declared but never used by a route                | Warning  |
 
-Declarations can appear in any order: the symbol table is built before any reference is checked.
+A route with fewer than two zones is rejected by the parser.
 
 ## 6. Compiler Architecture
 
@@ -189,21 +182,23 @@ interface shows the output of every stage.
 
 1. **Lexical Analysis** – turns characters into tokens (keywords, identifiers, literals, operators),
    tracking line and column for every token.
-2. **Syntax Analysis** – a hand-written recursive-descent parser checks the grammar and recovers
-   from errors (panic mode) so that several errors can be reported in one run.
+2. **Syntax Analysis** – a hand-written recursive-descent parser checks the grammar and stops at
+   the first syntax error.
 3. **AST Construction** – the parser builds a tree of program, zone, route, policy and evaluate
    nodes.
 4. **Semantic Analysis** – fills the symbol table and checks the rules in
    [5.3](#53-semantic-rules).
-5. **Intermediate Code Generation** – lowers every `EVALUATE` statement into Three-Address Code.
+5. **Intermediate Code Generation** – lowers the `EVALUATE` statement into Three-Address Code.
 6. **Execution Engine** – a small virtual machine runs the TAC, records violations and scores, and
    picks a recommended route.
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the source files and the TAC instructions.
 
 Later stages only run when the earlier ones finished without errors.
 
 ## 7. Route Evaluation
 
-For each route in an `EVALUATE` statement, every zone on the route is checked against the policy:
+For each route, every zone on the route is checked against the policy:
 
 | Policy rule         | Violation when             |
 | ------------------- | -------------------------- |
@@ -232,7 +227,7 @@ fewest violations instead.
 | Compiler construction       | Hand-written lexer and parser  |
 | Intermediate representation | Three-Address Code             |
 | Build system                | GCC and Makefile               |
-| Data exchange               | JSON                           |
+| Data exchange               | JSON (server ↔ browser)        |
 | Version control             | Git and GitHub                 |
 
 ## 9. Project Structure
@@ -241,13 +236,14 @@ fewest violations instead.
 ThermoPath/
 ├── compiler/            C11 compiler
 │   ├── include/         header files
-│   ├── src/             lexer, parser, AST, semantic analysis, TAC, engine, JSON output
-│   ├── tests/           test runner
+│   ├── src/             lexer, parser, AST, semantic analysis, TAC, engine, main
+│   ├── tests/           lexer and parser tests
 │   └── Makefile
 ├── server/              Node.js server (serves the web UI, runs the compiler)
-├── public/              web interface (HTML, CSS, JavaScript)
-├── examples/            sample ThermoPath programs (.tp)
-└── README.md
+├── frontend/            web interface (HTML, CSS, JavaScript)
+├── examples/            sample ThermoPath programs (.thp)
+├── docs/                grammar, language spec, architecture
+└── Makefile             shortcuts: make, make test, make run
 ```
 
 ## 10. Getting Started
@@ -257,29 +253,27 @@ ThermoPath/
 - GCC (any version with C11 support) and `make`
 - Node.js 18 or later
 
-### Build the compiler
+### Build and test
 
 ```sh
-make -C compiler          # produces compiler/build/thermopath
-make -C compiler test     # runs the test suite
+make          # builds compiler/build/thermopath
+make test     # runs the tests
 ```
 
 ### Use the compiler from the command line
 
 ```sh
-./compiler/build/thermopath examples/campus.tp          # human-readable report
-./compiler/build/thermopath --json examples/campus.tp   # JSON report (used by the web UI)
-./compiler/build/thermopath -                           # read the program from stdin
+./compiler/build/thermopath examples/basic.thp     # prints every compiler stage
+./compiler/build/thermopath -                      # read the program from stdin
 ```
 
 Exit code `0` means the program compiled and ran, `1` means it has errors, and `2` means a usage or
-file error.
+file error. Errors and warnings are printed to stderr.
 
 ### Run the web interface
 
 ```sh
-make -C compiler
-node server/server.js     # then open http://localhost:3000
+make run      # builds the compiler, then open http://localhost:3000
 ```
 
 Set `PORT` to use a different port.
