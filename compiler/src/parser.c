@@ -358,7 +358,87 @@ failure:
 }
 
 /* =========================================
-   5. MAIN PROGRAM PARSER
+   5. POLICY AND EVALUATE PARSING
+   ========================================= */
+
+/* Parse the POLICY declaration */
+static int parse_policy(Parser *parser, ProgramNode *program)
+{
+    if (!consume(parser, TOK_POLICY, "Expected POLICY.")) {
+        return 0;
+    }
+
+    if (parser->current_token.type != TOK_STRING) {
+        fprintf(stderr,
+                "Parser error at line %d, column %d: "
+                "Expected policy name.\n",
+                parser->current_token.line,
+                parser->current_token.column);
+        parser->had_error = 1;
+        return 0;
+    }
+
+    program->policy.name = copy_lexeme(parser->current_token);
+
+    if (program->policy.name == NULL) {
+        parser->had_error = 1;
+        return 0;
+    }
+
+    advance(parser);
+
+    return consume(parser, TOK_LBRACE, "Expected '{'.")
+        && consume(parser, TOK_MAX_HEAT, "Expected MAX_HEAT.")
+        && expect_number(parser, &program->policy.max_heat,
+                         "Expected MAX_HEAT value.")
+        && consume(parser, TOK_SEMICOLON,
+                   "Expected ';' after MAX_HEAT.")
+        && consume(parser, TOK_MIN_SHADE, "Expected MIN_SHADE.")
+        && expect_number(parser, &program->policy.min_shade,
+                         "Expected MIN_SHADE value.")
+        && consume(parser, TOK_SEMICOLON,
+                   "Expected ';' after MIN_SHADE.")
+        && consume(parser, TOK_REQUIRE_WATER, "Expected REQUIRE_WATER.")
+        && expect_boolean(parser, &program->policy.require_water)
+        && consume(parser, TOK_SEMICOLON,
+                   "Expected ';' after REQUIRE_WATER.")
+        && consume(parser, TOK_RBRACE, "Expected '}'.");
+}
+
+/* Parse the EVALUATE statement */
+static int parse_evaluate(Parser *parser, ProgramNode *program)
+{
+    if (!consume(parser, TOK_EVALUATE, "Expected EVALUATE.") ||
+        !consume(parser, TOK_ALL_ROUTES, "Expected ALL_ROUTES.") ||
+        !consume(parser, TOK_USING, "Expected USING.")) {
+        return 0;
+    }
+
+    if (parser->current_token.type != TOK_STRING) {
+        fprintf(stderr,
+                "Parser error at line %d, column %d: "
+                "Expected policy name after USING.\n",
+                parser->current_token.line,
+                parser->current_token.column);
+        parser->had_error = 1;
+        return 0;
+    }
+
+    program->evaluation_policy = copy_lexeme(parser->current_token);
+
+    if (program->evaluation_policy == NULL) {
+        parser->had_error = 1;
+        return 0;
+    }
+
+    advance(parser);
+
+    return consume(parser, TOK_SEMICOLON,
+                   "Expected ';' after EVALUATE statement.");
+}
+
+/* =========================================
+   6. MAIN PROGRAM PARSER
    ========================================= */
 
 ProgramNode *parser_parse(Parser *parser)
@@ -441,64 +521,21 @@ ProgramNode *parser_parse(Parser *parser)
         }
     }
 
-    if (parser->had_error) {
+    /* POLICY "Name" { ... } */
+    if (!parse_policy(parser, program)) {
         goto failure;
     }
 
-    /* =====================================
-       6. DISPLAY PARSED AST
-       ===================================== */
-
-    printf("\n========== THERMOPATH PARSER ==========\n");
-
-    printf("Program: %s\n", program->program_name);
-    printf("City: %s\n", program->city_name);
-
-    /* Display zones */
-    printf("\nTotal Zones: %zu\n", program->zone_count);
-
-    for (size_t i = 0; i < program->zone_count; i++) {
-
-        printf("\nZone: %s\n",
-               program->zones[i].name);
-
-        printf("Heat: %.2f\n",
-               program->zones[i].heat);
-
-        printf("Shade: %.2f\n",
-               program->zones[i].shade);
-
-        printf("Water: %s\n",
-               program->zones[i].water_available
-                   ? "YES" : "NO");
+    /* EVALUATE ALL_ROUTES USING "Name"; */
+    if (!parse_evaluate(parser, program)) {
+        goto failure;
     }
 
-    /* Display routes */
-    printf("\nTotal Routes: %zu\n", program->route_count);
-
-    for (size_t i = 0; i < program->route_count; i++) {
-
-        printf("\nRoute: %s\n",
-               program->routes[i].name);
-
-        printf("Via: ");
-
-        for (size_t j = 0;
-             j < program->routes[i].zone_count;
-             j++) {
-
-            printf("%s",
-                   program->routes[i].zone_names[j]);
-
-            if (j + 1 < program->routes[i].zone_count) {
-                printf(" -> ");
-            }
-        }
-
-        printf("\n");
+    /* Nothing may follow the evaluation statement */
+    if (!consume(parser, TOK_EOF,
+                 "Expected end of file after EVALUATE statement.")) {
+        goto failure;
     }
-
-    printf("\nParser completed successfully.\n");
 
     return program;
 

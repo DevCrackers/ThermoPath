@@ -48,4 +48,7 @@ ProgramNode *ast_create_program(void);
 
 void ast_free_program(ProgramNode *program);
 
+/* Print the AST in a readable tree form */
+void ast_print(const ProgramNode *program);
+
 #endif
