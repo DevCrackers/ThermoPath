@@ -1,0 +1,33 @@
+
+THERMOPATH "CampusRoute";
+
+CITY "GreenCity";
+
+ZONE "Campus" {
+    HEAT 38;
+    SHADE 70;
+    WATER YES;
+}
+
+ZONE "Market" {
+    HEAT 42;
+    SHADE 15;
+    WATER NO;
+}
+
+ZONE "Park" {
+    HEAT 32;
+    SHADE 85;
+    WATER YES;
+}
+
+ROUTE "RouteA" VIA ("Campus", "Park");
+ROUTE "RouteB" VIA ("Campus", "Market");
+
+POLICY "SafeWalking" {
+    MAX_HEAT 40;
+    MIN_SHADE 50;
+    REQUIRE_WATER YES;
+}
+
+EVALUATE ALL_ROUTES USING "SafeWalking";
