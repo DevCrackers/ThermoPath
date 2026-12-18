@@ -1,5 +1,4 @@
-
-// This program has semantic errors on purpose.
+// Semantic errors on purpose: duplicate zone, bad shade, undeclared names.
 
 THERMOPATH "BrokenPlan";
 

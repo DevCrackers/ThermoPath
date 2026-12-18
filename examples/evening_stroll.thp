@@ -1,0 +1,19 @@
+// Water not required: REQUIRE_WATER NO, so only heat and shade are checked.
+THERMOPATH "EveningStroll";
+
+CITY "Lakeview";
+
+ZONE "Promenade" { HEAT 30; SHADE 40; WATER NO;  }
+ZONE "Garden"    { HEAT 28; SHADE 75; WATER NO;  }
+ZONE "Plaza"     { HEAT 33; SHADE 20; WATER YES; }
+
+ROUTE "ViaGarden" VIA ("Promenade", "Garden");
+ROUTE "ViaPlaza"  VIA ("Promenade", "Plaza");
+
+POLICY "EveningWalk" {
+    MAX_HEAT 35;
+    MIN_SHADE 30;
+    REQUIRE_WATER NO;
+}
+
+EVALUATE ALL_ROUTES USING "EveningWalk";
