@@ -16,9 +16,11 @@
     <section class="panel">
       <div class="toolbar">
         <h2>Source</h2>
-        <button id="load-example">Load example</button>
-        <button id="compile" class="primary">Compile &amp; Run</button>
+        <label for="example-select">Example</label>
+        <select id="example-select"></select>
+        <button id="compile" class="primary" title="Ctrl+Enter">Compile &amp; Run</button>
       </div>
+      <p id="example-info" class="hint"></p>
       <textarea id="source" spellcheck="false"></textarea>
     </section>
 

@@ -1,0 +1,23 @@
+// Bigger city: six zones, three longer routes, decimal values.
+THERMOPATH "DowntownCommute";
+
+CITY "Sunvale";
+
+ZONE "Station"      { HEAT 39;   SHADE 40; WATER YES; }
+ZONE "OldTown"      { HEAT 36.5; SHADE 65; WATER YES; }
+ZONE "Boulevard"    { HEAT 41;   SHADE 30; WATER NO;  }
+ZONE "RiverWalk"    { HEAT 33;   SHADE 80; WATER YES; }
+ZONE "CentralPlaza" { HEAT 44;   SHADE 10; WATER YES; }
+ZONE "OfficePark"   { HEAT 37;   SHADE 55; WATER YES; }
+
+ROUTE "Direct"    VIA ("Station", "CentralPlaza", "OfficePark");
+ROUTE "Riverside" VIA ("Station", "RiverWalk", "OldTown", "OfficePark");
+ROUTE "Shopping"  VIA ("Station", "Boulevard", "OldTown", "OfficePark");
+
+POLICY "Heatwave" {
+    MAX_HEAT 40;
+    MIN_SHADE 35;
+    REQUIRE_WATER YES;
+}
+
+EVALUATE ALL_ROUTES USING "Heatwave";

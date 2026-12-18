@@ -1,0 +1,21 @@
+// Extreme heat: no route passes, so the route with the fewest violations is shown.
+THERMOPATH "HeatwaveDay";
+
+CITY "Dustport";
+
+ZONE "Bazaar"    { HEAT 45; SHADE 20; WATER NO;  }
+ZONE "BusStop"   { HEAT 41; SHADE 35; WATER YES; }
+ZONE "Riverbank" { HEAT 38; SHADE 55; WATER YES; }
+ZONE "Square"    { HEAT 43; SHADE 25; WATER YES; }
+
+ROUTE "MarketRun" VIA ("Bazaar", "Square");
+ROUTE "RiverPath" VIA ("BusStop", "Riverbank");
+ROUTE "Shortcut"  VIA ("BusStop", "Square");
+
+POLICY "ExtremeHeat" {
+    MAX_HEAT 37;
+    MIN_SHADE 50;
+    REQUIRE_WATER YES;
+}
+
+EVALUATE ALL_ROUTES USING "ExtremeHeat";

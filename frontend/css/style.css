@@ -63,6 +63,26 @@ button {
   cursor: pointer;
 }
 
+select {
+  max-width: 220px;
+  padding: 6px 8px;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  background: #fafafa;
+  cursor: pointer;
+}
+
+.toolbar label {
+  font-size: 14px;
+  color: #555;
+}
+
+.hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #666;
+}
+
 button.primary {
   background: #c0502e;
   border-color: #c0502e;

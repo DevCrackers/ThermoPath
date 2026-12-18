@@ -1,0 +1,20 @@
+// Lexical error on purpose: '%' is not a ThermoPath character.
+THERMOPATH "BrokenLexer";
+
+CITY "GreenCity";
+
+ZONE "Campus" {
+    HEAT 38;
+    SHADE 70%;
+    WATER YES;
+}
+
+ROUTE "RouteA" VIA ("Campus", "Campus");
+
+POLICY "SafeWalking" {
+    MAX_HEAT 40;
+    MIN_SHADE 50;
+    REQUIRE_WATER YES;
+}
+
+EVALUATE ALL_ROUTES USING "SafeWalking";

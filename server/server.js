@@ -82,9 +82,60 @@ function serveStatic(req, res) {
   });
 }
 
-// GET /example  ->  contents of examples/basic.thp
-function serveExample(res) {
-  fs.readFile(path.join(ROOT, "examples", "basic.thp"), "utf8", (err, data) => {
+const EXAMPLES = path.join(ROOT, "examples");
+
+// Examples that work come first, then the ones with errors on purpose.
+// Any other .thp file in examples/ is listed after these, by name.
+const EXAMPLE_ORDER = [
+  "basic", "downtown", "evening_stroll", "heatwave",
+  "errors", "syntax_error", "lexical_error",
+];
+
+// The first "// ..." line of an example is its description.
+function describe(source) {
+  const comment = source.split("\n").find((line) => line.startsWith("//"));
+  return comment ? comment.replace(/^\/\/\s*/, "") : "";
+}
+
+function listExamples() {
+  const names = fs.readdirSync(EXAMPLES)
+    .filter((file) => file.endsWith(".thp"))
+    .map((file) => file.slice(0, -4));
+
+  const rank = (name) => {
+    const i = EXAMPLE_ORDER.indexOf(name);
+    return i === -1 ? EXAMPLE_ORDER.length : i;
+  };
+  names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+
+  return names.map((name) => ({
+    name,
+    description: describe(fs.readFileSync(path.join(EXAMPLES, name + ".thp"), "utf8")),
+  }));
+}
+
+// GET /examples  ->  [{ name, description }, ...]
+function serveExampleList(res) {
+  try {
+    sendJson(res, 200, listExamples());
+  } catch (err) {
+    sendJson(res, 500, { error: "Could not read the examples folder" });
+  }
+}
+
+// GET /example?name=downtown  ->  contents of examples/downtown.thp
+// Without a name, basic.thp is returned.
+function serveExample(req, res) {
+  const name = new URL(req.url, "http://localhost").searchParams.get("name") || "basic";
+
+  // Only plain names are allowed, so no other file can be read
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) {
+    res.writeHead(400, { "Content-Type": "text/plain" });
+    res.end("Invalid example name");
+    return;
+  }
+
+  fs.readFile(path.join(EXAMPLES, name + ".thp"), "utf8", (err, data) => {
     res.writeHead(err ? 404 : 200, { "Content-Type": "text/plain" });
     res.end(err ? "" : data);
   });
@@ -94,8 +145,10 @@ http
   .createServer((req, res) => {
     if (req.method === "POST" && req.url === "/compile") {
       compile(req, res);
-    } else if (req.method === "GET" && req.url === "/example") {
-      serveExample(res);
+    } else if (req.method === "GET" && req.url === "/examples") {
+      serveExampleList(res);
+    } else if (req.method === "GET" && req.url.split("?")[0] === "/example") {
+      serveExample(req, res);
     } else if (req.method === "GET") {
       serveStatic(req, res);
     } else {

@@ -78,12 +78,54 @@ async function compile() {
   }
 }
 
-async function loadExample() {
-  const response = await fetch("/example");
+const exampleSelect = document.getElementById("example-select");
+const exampleInfo = document.getElementById("example-info");
+let examples = [];
+
+// "evening_stroll" -> "Evening stroll"
+function prettyName(name) {
+  const words = name.replace(/[_-]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// Fill the dropdown with every program in the examples/ folder
+async function loadExampleList() {
+  try {
+    const response = await fetch("/examples");
+    examples = await response.json();
+  } catch (err) {
+    examples = [{ name: "basic", description: "" }];
+  }
+
+  exampleSelect.innerHTML = "";
+  for (const example of examples) {
+    const option = document.createElement("option");
+    option.value = example.name;
+    option.textContent = prettyName(example.name);
+    exampleSelect.appendChild(option);
+  }
+}
+
+// Put the chosen example in the editor and compile it right away
+async function loadExample(name) {
+  const response = await fetch("/example?name=" + encodeURIComponent(name));
   sourceBox.value = await response.text();
+
+  const example = examples.find((e) => e.name === name);
+  exampleInfo.textContent = example ? example.description : "";
+
+  compile();
 }
 
 document.getElementById("compile").onclick = compile;
-document.getElementById("load-example").onclick = loadExample;
+exampleSelect.onchange = () => loadExample(exampleSelect.value);
 
-loadExample();
+// Ctrl+Enter (Cmd+Enter on Mac) compiles from the editor
+sourceBox.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    compile();
+  }
+});
+
+loadExampleList().then(() => loadExample(exampleSelect.value || "basic"));
